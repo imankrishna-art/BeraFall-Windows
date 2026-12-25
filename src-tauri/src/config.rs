@@ -34,7 +34,9 @@ pub struct AppSettings {
 
 impl Default for AppSettings {
     fn default() -> Self {
-        let cores = System::physical_core_count().unwrap_or(4).clamp(2, 16);
+        let mut sys = System::new();
+        sys.refresh_cpu_usage();
+        let cores = sys.physical_core_count().unwrap_or(4).clamp(2, 16);
         // Leave 1 core free for DXGI capture + overlay animation on CPU-only PCs.
         let safe_threads = cores.saturating_sub(1).max(2);
 
@@ -147,7 +149,7 @@ pub fn collect_system_info() -> SystemInfo {
     sys.refresh_memory();
     let total_gb = sys.total_memory() as f64 / 1_073_741_824.0;
     let avail_gb = sys.available_memory() as f64 / 1_073_741_824.0;
-    let physical = System::physical_core_count().unwrap_or(4);
+    let physical = sys.physical_core_count().unwrap_or(4);
     let logical = sys.cpus().len();
     SystemInfo {
         app_name: APP_NAME,
