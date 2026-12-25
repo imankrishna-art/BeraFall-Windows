@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BeraFall Overlay</title>
+    <link rel="stylesheet" href="./src/styles/theme.css" />
+    <style>
+      html, body {
+        background: transparent;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      #overlayRoot {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      /* Corner home orb where the Sky Blue pointer rests when idle */
+      #homeOrb {
+        position: fixed;
+        right: 26px;
+        bottom: 26px;
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        padding: 3px;
+        background: linear-gradient(135deg, #2196f3, #38bdf8);
+        box-shadow: 0 8px 26px rgba(33, 150, 243, 0.42), 0 0 0 4px rgba(33, 150, 243, 0.14);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 280ms ease, box-shadow 280ms ease;
+      }
+      #homeOrb img {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        object-fit: cover;
+      }
+      #homeOrb.docked {
+        box-shadow: 0 8px 30px rgba(33, 150, 243, 0.55), 0 0 0 7px rgba(33, 150, 243, 0.18);
+      }
+      /* Glowing Sky Blue Mouse Pointer + Halo */
+      #aiCursor {
+        position: fixed;
+        left: 0;
+        top: 0;
+        transform: translate3d(0, 0, 0);
+        will-change: transform;
+        pointer-events: none;
+        z-index: 50;
+      }
+      .cursor-halo {
+        position: absolute;
+        left: -18px;
+        top: -18px;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: 2px solid rgba(33, 150, 243, 0.85);
+        background: radial-gradient(circle, rgba(33, 150, 243, 0.25) 0%, rgba(33, 150, 243, 0) 70%);
+        animation: haloPulse 1.5s ease-in-out infinite;
+        transition: opacity 220ms ease, transform 220ms ease, border-color 180ms ease;
+      }
+      .cursor-halo.idle {
+        opacity: 0.2;
+        transform: scale(0.55);
+      }
+      .cursor-halo.locking {
+        border-color: #2196f3;
+        transform: scale(0.82);
+        animation: none;
+      }
+      @keyframes haloPulse {
+        0%, 100% { transform: scale(0.85); opacity: 0.55; }
+        50% { transform: scale(1.18); opacity: 0.92; }
+      }
+      .cursor-arrow {
+        position: relative;
+        width: 28px;
+        height: 28px;
+        filter: drop-shadow(0 3px 10px rgba(33, 150, 243, 0.72));
+        transition: transform 220ms ease, opacity 220ms ease;
+      }
+      .cursor-arrow.idle {
+        transform: scale(0.5);
+        opacity: 0.35;
+      }
+      .cursor-label {
+        position: absolute;
+        left: 28px;
+        top: 18px;
+        white-space: nowrap;
+        background: rgba(255, 255, 255, 0.96);
+        color: #0f172a;
+        border: 1px solid rgba(33, 150, 243, 0.38);
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 12px;
+        font-weight: 600;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+        display: none;
+      }
+      .trail-dot {
+        position: fixed;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: rgba(33, 150, 243, 0.52);
+        pointer-events: none;
+        animation: fadeTrail 360ms ease-out forwards;
+      }
+      @keyframes fadeTrail {
+        from { transform: scale(1); opacity: 0.65; }
+        to { transform: scale(0.15); opacity: 0; }
+      }
+      .click-ripple {
+        position: fixed;
+        width: 24px;
+        height: 24px;
+        margin-left: -12px;
+        margin-top: -12px;
+        border-radius: 50%;
+        border: 3px solid #2196f3;
+        box-shadow: 0 0 18px rgba(33, 150, 243, 0.65);
+        animation: rippleOut 540ms ease-out forwards;
+      }
+      @keyframes rippleOut {
+        from { transform: scale(0.4); opacity: 1; }
+        to { transform: scale(2.8); opacity: 0; }
+      }
+      .highlight-box {
+        position: fixed;
+        border: 2.5px solid #2196f3;
+        border-radius: 14px;
+        background: rgba(33, 150, 243, 0.1);
+        box-shadow: 0 0 0 4px rgba(33, 150, 243, 0.18), 0 0 26px rgba(33, 150, 243, 0.45);
+        animation: boxPulse 1.6s ease-in-out infinite;
+      }
+      .highlight-tag {
+        position: absolute;
+        left: 0;
+        top: -28px;
+        background: #2196f3;
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      @keyframes boxPulse {
+        0%, 100% { opacity: 0.92; }
+        50% { opacity: 0.62; }
+      }
+      #keyHud {
+        position: fixed;
+        left: 50%;
+        bottom: 92px;
+        transform: translateX(-50%);
+        background: rgba(255, 255, 255, 0.96);
+        color: #1565c0;
+        border: 1.5px solid rgba(33, 150, 243, 0.35);
+        padding: 6px 16px;
+        border-radius: 999px;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 600;
+        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+        opacity: 0;
+        transition: opacity 180ms ease;
+      }
+      #handoverBanner {
+        position: fixed;
+        left: 50%;
+        top: 120px;
+        transform: translateX(-50%);
+        background: #fffbeb;
+        color: #92400e;
+        border: 2px solid #f59e0b;
+        border-radius: 16px;
+        padding: 12px 22px;
+        font-size: 15px;
+        font-weight: 700;
+        box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22);
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="overlayRoot">
+      <div id="highlightsLayer"></div>
+      <div id="homeOrb" class="docked">
+        <img src="./src/assets/berafall-logo.jpg" alt="BeraFall" draggable="false" />
+      </div>
+      <div id="aiCursor">
+        <div class="cursor-halo idle" id="cursorHalo"></div>
+        <svg class="cursor-arrow idle" id="cursorArrow" viewBox="0 0 28 28" fill="none">
+          <path d="M5 3L23 13.5L13.8 15.8L10.5 24.5L5 3Z" fill="#2196F3" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" />
+        </svg>
+        <div class="cursor-label" id="cursorLabel"></div>
+      </div>
+      <div id="keyHud"></div>
+      <div id="handoverBanner"></div>
+    </div>
+    <script type="module" src="./src/ts/overlay.ts"></script>
+  </body>
+</html>

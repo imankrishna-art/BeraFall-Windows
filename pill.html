@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BeraFall Assistant</title>
+    <link rel="stylesheet" href="./src/styles/theme.css" />
+    <style>
+      html, body {
+        background: transparent;
+        overflow: hidden;
+      }
+      .pill-shell {
+        width: 504px;
+        margin: 8px auto;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1.5px solid rgba(33, 150, 243, 0.34);
+        border-radius: 22px;
+        box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(255, 255, 255, 0.9) inset;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .top-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .orb {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        overflow: hidden;
+        border: 2px solid #2196f3;
+        flex-shrink: 0;
+        cursor: grab;
+      }
+      .orb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      #goalInput {
+        flex: 1;
+        border: none;
+        background: #f2f7fe;
+        border-radius: 12px;
+        padding: 8px 12px;
+        font-family: var(--font-body);
+        font-size: 13px;
+        color: var(--ink);
+        outline: none;
+      }
+      #goalInput:focus {
+        box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.38);
+      }
+      .icon-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        border: 1px solid rgba(33, 150, 243, 0.24);
+        background: #ffffff;
+        color: #1565c0;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        transition: background 140ms ease, transform 120ms ease;
+      }
+      .icon-btn:hover { background: var(--sky-tint); }
+      .icon-btn:active { transform: scale(0.94); }
+      .icon-btn.listening {
+        background: #2196f3;
+        color: #ffffff;
+        box-shadow: 0 0 16px rgba(33, 150, 243, 0.55);
+      }
+      .icon-btn.stop {
+        color: #dc2626;
+        border-color: rgba(220, 38, 38, 0.3);
+      }
+      .status-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 4px;
+      }
+      #statusText {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .badge {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--sky-dark);
+        background: var(--sky-tint);
+        padding: 2px 7px;
+        border-radius: 999px;
+        flex-shrink: 0;
+      }
+      #confirmBar {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        background: #fffbeb;
+        border: 1px solid #f59e0b;
+        border-radius: 12px;
+        padding: 7px 10px;
+      }
+      #confirmSummary {
+        font-size: 12px;
+        font-weight: 600;
+        color: #92400e;
+        flex: 1;
+      }
+      .confirm-actions {
+        display: flex;
+        gap: 6px;
+      }
+      .btn-sm {
+        border: none;
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn-approve { background: #2196f3; color: #ffffff; }
+      .btn-deny { background: #fee2e2; color: #b91c1c; }
+    </style>
+  </head>
+  <body>
+    <section class="pill-shell" id="pillShell">
+      <div class="top-row">
+        <div class="orb" data-tauri-drag-region title="Drag BeraFall Pill">
+          <img src="./src/assets/berafall-logo.jpg" alt="BeraFall" draggable="false" />
+        </div>
+        <input id="goalInput" type="text" placeholder="কী কাজ করবো বলো... (Ctrl+Space)" />
+        <button class="icon-btn" id="micBtn" title="বাংলা Voice / Wake Word">🎤</button>
+        <button class="icon-btn stop" id="stopBtn" title="Stop (Esc×2)">■</button>
+        <button class="icon-btn" id="settingsBtn" title="Settings & Models">⚙</button>
+      </div>
+      <div class="status-row">
+        <span id="statusText">রেডি — বলো “BeraFall” বা কাজ লেখো।</span>
+        <span class="badge" id="modeBadge">Esc×2 Stop</span>
+      </div>
+      <div id="confirmBar">
+        <span id="confirmSummary"></span>
+        <div class="confirm-actions">
+          <button class="btn-sm btn-approve" id="approveBtn">হ্যাঁ (<span id="confirmTimer">15</span>s)</button>
+          <button class="btn-sm btn-deny" id="denyBtn">না</button>
+        </div>
+      </div>
+    </section>
+    <script type="module" src="./src/ts/pill.ts"></script>
+  </body>
+</html>
