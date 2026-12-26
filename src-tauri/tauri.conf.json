@@ -77,6 +77,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "resources": ["resources/llama/*"],
     "publisher": "ANKAN CORPORATION",
     "copyright": "Copyright (c) 2026 ANKAN BERA — ANKAN CORPORATION",
     "category": "Utility",

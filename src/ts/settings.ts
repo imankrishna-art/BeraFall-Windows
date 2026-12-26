@@ -54,6 +54,12 @@ interface CaptureStats {
   backend: string;
 }
 
+interface LlamaEngineInfo {
+  found: boolean;
+  source: string;
+  path: string;
+}
+
 const statusBanner = document.getElementById("statusBanner") as HTMLDivElement;
 const sysSummary = document.getElementById("sysSummary") as HTMLDivElement;
 const llamaExeInput = document.getElementById("llamaExeInput") as HTMLInputElement;
@@ -93,17 +99,21 @@ function hydrateForm(s: AppSettings): void {
 }
 
 async function init(): Promise<void> {
-  const [sys, settings, models, cap] = await Promise.all([
+  const [sys, settings, models, cap, engine] = await Promise.all([
     invoke<SystemInfo>("get_system_info"),
     invoke<AppSettings>("get_settings"),
     invoke<ModelPackage[]>("get_model_catalog"),
-    invoke<CaptureStats>("get_capture_stats")
+    invoke<CaptureStats>("get_capture_stats"),
+    invoke<LlamaEngineInfo>("get_llama_engine_info")
   ]);
 
   sysSummary.innerHTML = `${sys.totalRamGb} GB RAM (${sys.availableRamGb} free)<br/>${sys.physicalCores}C/${sys.logicalCpus}T • ${sys.computeMode}`;
+  const engineLabel = engine.found
+    ? `llama-server: Ready (${engine.source})`
+    : "llama-server: Not found (set override path)";
   captureBadge.textContent = cap.running
-    ? `${cap.backend}: ${cap.measuredFps} FPS (${cap.width}×${cap.height})`
-    : `${cap.backend}: idle`;
+    ? `${engineLabel} • ${cap.backend}: ${cap.measuredFps} FPS (${cap.width}×${cap.height})`
+    : `${engineLabel} • ${cap.backend}: idle`;
 
   hydrateForm(settings);
 

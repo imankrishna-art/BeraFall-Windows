@@ -42,6 +42,40 @@ jobs:
       - name: Typecheck & build frontend
         run: pnpm build
 
+      - name: Bundle official llama.cpp Windows CPU engine (b13718)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/ggml-org/llama.cpp/releases/download/b13718/llama-b13718-bin-win-cpu-x64.zip"
+          $expectedSha = "ca89c205048e38ec40f2408b8b9d1b5092db20c12e1ad4c71596c2c6f96a5c78"
+          $zipPath = "$env:RUNNER_TEMP\llama-cpu.zip"
+          $extractDir = "$env:RUNNER_TEMP\llama-cpu-extract"
+          $destDir = "src-tauri\resources\llama"
+
+          Write-Host "Downloading llama-b13718-bin-win-cpu-x64.zip..."
+          Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing
+
+          $actualSha = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualSha -ne $expectedSha) {
+            throw "SHA-256 mismatch! expected=$expectedSha actual=$actualSha"
+          }
+          Write-Host "SHA-256 verified: $actualSha"
+
+          if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
+          Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+
+          New-Item -ItemType Directory -Force -Path $destDir | Out-Null
+          Get-ChildItem -Path $extractDir -Recurse -File | Where-Object {
+            $_.Name -eq "llama-server.exe" -or $_.Extension -eq ".dll"
+          } | ForEach-Object {
+            Copy-Item -Path $_.FullName -Destination (Join-Path $destDir $_.Name) -Force
+          }
+
+          if (-not (Test-Path (Join-Path $destDir "llama-server.exe"))) {
+            throw "llama-server.exe missing after extraction!"
+          }
+          Write-Host "Bundled llama files:"
+          Get-ChildItem -Path $destDir -File | Select-Object Name, Length
+
       - name: Build Tauri Windows NSIS Setup.exe
         uses: tauri-apps/tauri-action@v0
         env:

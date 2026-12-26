@@ -2,9 +2,10 @@ use crate::config::{AppSettings, LLAMA_SERVER_PORT};
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
+use tauri::{AppHandle, Manager};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 
@@ -13,10 +14,64 @@ use tokio::sync::Mutex;
 pub struct LlmStatus {
     pub running: bool,
     pub endpoint: String,
+    pub llama_exe: String,
     pub model_path: String,
     pub mmproj_path: String,
     pub threads: usize,
     pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LlamaEngineInfo {
+    pub found: bool,
+    pub source: &'static str,
+    pub path: String,
+}
+
+/// Resolves `llama-server.exe` in priority order:
+/// 1) Explicit user override in Settings
+/// 2) Bundled inside Tauri `resource_dir/resources/llama/` or `resource_dir/llama/`
+/// 3) Sibling to installed executable
+/// 4) Fallback `llama-server.exe` on `PATH`
+pub fn resolve_llama_server_path(app: &AppHandle, settings: &AppSettings) -> LlamaEngineInfo {
+    let custom = settings.llama_server_path.trim();
+    if !custom.is_empty() && Path::new(custom).exists() {
+        return LlamaEngineInfo {
+            found: true,
+            source: "custom",
+            path: custom.to_string(),
+        };
+    }
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(res_dir) = app.path().resource_dir() {
+        candidates.push(res_dir.join("resources").join("llama").join("llama-server.exe"));
+        candidates.push(res_dir.join("llama").join("llama-server.exe"));
+    }
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(dir) = exe_path.parent() {
+            candidates.push(dir.join("resources").join("llama").join("llama-server.exe"));
+            candidates.push(dir.join("llama").join("llama-server.exe"));
+            candidates.push(dir.join("llama-server.exe"));
+        }
+    }
+
+    for cand in candidates {
+        if cand.exists() {
+            return LlamaEngineInfo {
+                found: true,
+                source: "bundled",
+                path: cand.to_string_lossy().to_string(),
+            };
+        }
+    }
+
+    LlamaEngineInfo {
+        found: false,
+        source: "missing",
+        path: "llama-server.exe".to_string(),
+    }
 }
 
 /// Manages a local CPU-optimized `llama-server.exe` process on `127.0.0.1:18080`.
@@ -37,20 +92,24 @@ impl LlamaServerManager {
         }
     }
 
-    pub async fn start(&self, settings: &AppSettings) -> anyhow::Result<LlmStatus> {
+    pub async fn start(&self, app: &AppHandle, settings: &AppSettings) -> anyhow::Result<LlmStatus> {
         self.stop().await;
 
-        let exe = if !settings.llama_server_path.trim().is_empty() {
-            settings.llama_server_path.clone()
-        } else {
-            "llama-server.exe".to_string()
-        };
+        let engine = resolve_llama_server_path(app, settings);
+        let exe = engine.path.clone();
 
         if settings.model_path.trim().is_empty() || !Path::new(&settings.model_path).exists() {
             anyhow::bail!("মডেল ফাইল সিলেক্ট করা হয়নি — Settings → Model Manager থেকে ডাউনলোড বা সিলেক্ট করো।");
         }
 
         let mut cmd = Command::new(&exe);
+        // Set working directory to llama-server.exe's folder so sibling DLLs (llama.dll, ggml*.dll, mtmd.dll) resolve cleanly.
+        if let Some(parent) = Path::new(&exe).parent() {
+            if !parent.as_os_str().is_empty() && parent.exists() {
+                cmd.current_dir(parent);
+            }
+        }
+
         cmd.arg("-m")
             .arg(&settings.model_path)
             .arg("--host")
@@ -81,18 +140,18 @@ impl LlamaServerManager {
 
         let child = cmd
             .spawn()
-            .map_err(|e| anyhow::anyhow!("llama-server.exe চালু হয়নি ({e}) — Settings-এ সঠিক path দাও।"))?;
+            .map_err(|e| anyhow::anyhow!("llama-server.exe চালু হয়নি ({e}) — Settings-এ পাথ যাচাই করো।"))?;
 
         *self.child.lock().await = Some(child);
 
-        // Wait briefly for health endpoint (non-blocking if still loading weights into RAM).
         Ok(LlmStatus {
             running: true,
             endpoint: format!("http://127.0.0.1:{LLAMA_SERVER_PORT}"),
+            llama_exe: exe,
             model_path: settings.model_path.clone(),
             mmproj_path: settings.mmproj_path.clone(),
             threads: settings.cpu_threads,
-            message: "Local llama-server চালু হয়েছে (100% offline, CPU-only)".to_string(),
+            message: format!("Local llama-server ({}) চালু হয়েছে — 100% offline, CPU-only", engine.source),
         })
     }
 

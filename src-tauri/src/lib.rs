@@ -13,7 +13,7 @@ use capture::{CaptureStats, LiveCaptureBuffer};
 use config::{AppSettings, SystemInfo};
 use llm::catalog::{model_catalog, DesktopModelPackage};
 use llm::downloader::download_and_verify;
-use llm::llama_server::{LlamaServerManager, LlmStatus};
+use llm::llama_server::{resolve_llama_server_path, LlamaEngineInfo, LlamaServerManager, LlmStatus};
 use overlay::win_fx;
 use std::sync::{
     atomic::{AtomicU64, Ordering},
@@ -83,9 +83,15 @@ async fn download_model_package(
 }
 
 #[tauri::command]
-async fn start_local_llm(state: State<'_, AppState>) -> Result<LlmStatus, String> {
+async fn get_llama_engine_info(app: AppHandle, state: State<'_, AppState>) -> Result<LlamaEngineInfo, String> {
     let cfg = state.settings.read().await.clone();
-    state.llm.start(&cfg).await.map_err(|e| e.to_string())
+    Ok(resolve_llama_server_path(&app, &cfg))
+}
+
+#[tauri::command]
+async fn start_local_llm(app: AppHandle, state: State<'_, AppState>) -> Result<LlmStatus, String> {
+    let cfg = state.settings.read().await.clone();
+    state.llm.start(&app, &cfg).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -321,6 +327,7 @@ pub fn run() {
             save_settings,
             get_model_catalog,
             download_model_package,
+            get_llama_engine_info,
             start_local_llm,
             stop_local_llm,
             get_capture_stats,
